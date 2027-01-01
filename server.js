@@ -528,6 +528,238 @@ app.post(
   }
 );
 
+// =====================================
+// FORGOT PASSWORD - REAL SMS OTP
+// MSG91 OTP API
+// =====================================
+
+const otpLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false
+});
+
+const verifyOtpLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false
+});
+
+app.post('/api/password/forgot/send', otpLimiter, async (req, res) => {
+  try {
+    const mobile = String(req.body.mobile || '').replace(/\D/g, '');
+
+    if (!/^[6-9]\d{9}$/.test(mobile)) {
+      return res.status(400).json({
+        error: 'Enter a valid 10-digit mobile number.'
+      });
+    }
+
+    const student = await Student.findOne({ mobile });
+
+    // Do not reveal whether a mobile number is registered.
+    if (!student) {
+      return res.json({
+        ok: true,
+        message: 'If this number is registered, an OTP will be sent.'
+      });
+    }
+
+    if (!process.env.MSG91_AUTHKEY || !process.env.MSG91_TEMPLATE_ID) {
+      return res.status(503).json({
+        error: 'OTP service is not configured yet.'
+      });
+    }
+
+    const params = new URLSearchParams({
+      template_id: process.env.MSG91_TEMPLATE_ID,
+      mobile: '91' + mobile,
+      otp_length: '6',
+      otp_expiry: '5'
+    });
+
+    const response = await fetch(
+      `https://control.msg91.com/api/v5/otp?${params}`,
+      {
+        method: 'POST',
+        headers: {
+          authkey: process.env.MSG91_AUTHKEY,
+          'content-type': 'application/json'
+        },
+        body: JSON.stringify({})
+      }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok || result.type !== 'success') {
+      console.error('MSG91 send OTP failed:', result);
+      return res.status(502).json({
+        error: 'OTP could not be sent. Please try again later.'
+      });
+    }
+
+    req.session.passwordReset = {
+      mobile,
+      verified: false,
+      sentAt: Date.now()
+    };
+
+    req.session.save(err => {
+      if (err) {
+        return res.status(500).json({
+          error: 'Could not start password reset.'
+        });
+      }
+
+      res.json({
+        ok: true,
+        message: 'OTP sent. Please check your registered mobile.'
+      });
+    });
+
+  } catch (error) {
+    console.error('Send OTP error:', error);
+    res.status(500).json({
+      error: 'Could not send OTP.'
+    });
+  }
+});
+
+app.post(
+  '/api/password/forgot/verify',
+  verifyOtpLimiter,
+  async (req, res) => {
+    try {
+      const challenge = req.session.passwordReset;
+      const otp = String(req.body.otp || '').trim();
+
+      if (
+        !challenge ||
+        Date.now() - challenge.sentAt > 5 * 60 * 1000
+      ) {
+        return res.status(400).json({
+          error: 'OTP session expired. Please request a new OTP.'
+        });
+      }
+
+      if (!/^\d{6}$/.test(otp)) {
+        return res.status(400).json({
+          error: 'Enter the 6-digit OTP.'
+        });
+      }
+
+      const params = new URLSearchParams({
+        otp,
+        mobile: '91' + challenge.mobile
+      });
+
+      const response = await fetch(
+        `https://control.msg91.com/api/v5/otp/verify?${params}`,
+        {
+          method: 'GET',
+          headers: {
+            authkey: process.env.MSG91_AUTHKEY
+          }
+        }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok || result.type !== 'success') {
+        return res.status(400).json({
+          error: 'Incorrect or expired OTP.'
+        });
+      }
+
+      challenge.verified = true;
+      challenge.verifiedAt = Date.now();
+
+      req.session.passwordReset = challenge;
+
+      req.session.save(err => {
+        if (err) {
+          return res.status(500).json({
+            error: 'Could not save OTP verification.'
+          });
+        }
+
+        res.json({
+          ok: true,
+          message: 'Mobile number verified successfully.'
+        });
+      });
+
+    } catch (error) {
+      console.error('Verify OTP error:', error);
+      res.status(500).json({
+        error: 'OTP verification failed.'
+      });
+    }
+  }
+);
+
+app.post('/api/password/forgot/reset', async (req, res) => {
+  try {
+    const challenge = req.session.passwordReset;
+    const password = String(req.body.password || '');
+
+    if (
+      !challenge ||
+      !challenge.verified ||
+      Date.now() - challenge.verifiedAt > 10 * 60 * 1000
+    ) {
+      return res.status(403).json({
+        error: 'Please verify a new OTP before resetting password.'
+      });
+    }
+
+    if (password.length < 8 || password.length > 128) {
+      return res.status(400).json({
+        error: 'Password must contain 8 to 128 characters.'
+      });
+    }
+
+    const passwordHash = await bcrypt.hash(password, 12);
+
+    const student = await Student.findOneAndUpdate(
+      { mobile: challenge.mobile },
+      { $set: { passwordHash } },
+      { new: true }
+    );
+
+    if (!student) {
+      return res.status(404).json({
+        error: 'Student account not found.'
+      });
+    }
+
+    delete req.session.passwordReset;
+
+    req.session.save(err => {
+      if (err) {
+        return res.status(500).json({
+          error: 'Password updated, but session cleanup failed. Please login.'
+        });
+      }
+
+      res.json({
+        ok: true,
+        message: 'Password updated successfully. Please login.'
+      });
+    });
+
+  } catch (error) {
+    console.error('Reset password error:', error);
+    res.status(500).json({
+      error: 'Could not update password.'
+    });
+  }
+});
+
+
 app.post('/api/admin/login', async (req, res) => {
   const email = cleanText(req.body.email, 200).toLowerCase();
   const password = String(req.body.password || '');
