@@ -3,7 +3,100 @@
 <main><section class="hero"><div class="eyebrow">STUDENT PORTAL</div><h1 id="heroName">Student Registration Portal</h1><p id="tagline">Student Registration &amp; Payment Portal</p><div class="announcement" id="announcement"></div></section>
 <section class="panel" id="authPanel"><div class="tabs"><button class="tab active" data-tab="register">Create account</button><button class="tab" data-tab="login">Student login</button><button class="tab" data-tab="admin">Admin</button></div>
 <form id="registerForm" class="form"><h2>Student registration</h2><label>Full name<input name="fullName" required maxlength="100" placeholder="Enter your full name"></label><label>Mobile number<input name="mobile" required inputmode="numeric" maxlength="10" placeholder="10-digit mobile number"></label><label>Create password<input name="password" type="password" minlength="8" required placeholder="At least 8 characters"></label><button class="primary">Create account</button></form>
-<form id="loginForm" class="form hidden"><h2>Student login</h2><label>Mobile number<input name="mobile" required inputmode="numeric" maxlength="10"></label><label>Password<input name="password" type="password" required></label><button class="primary">Login</button></form>
+<form id="loginForm" 
+<!-- FORGOT PASSWORD -->
+<form id="forgotPasswordForm" class="form hidden">
+
+  <h2>Reset Password</h2>
+
+  <p id="forgotMessage">
+    Enter your registered mobile number.
+  </p>
+
+  <div id="forgotMobileStep">
+
+    <label>
+      Registered Mobile Number
+      <input
+        id="forgotMobile"
+        name="mobile"
+        type="tel"
+        inputmode="numeric"
+        maxlength="10"
+        required
+        placeholder="Enter 10-digit mobile number">
+    </label>
+
+    <button
+      type="button"
+      class="primary"
+      id="sendResetOtp">
+      Send Real OTP
+    </button>
+
+  </div>
+
+  <div id="forgotOtpStep" class="hidden">
+
+    <label>
+      Enter OTP
+      <input
+        id="resetOtp"
+        inputmode="numeric"
+        maxlength="6"
+        autocomplete="one-time-code"
+        placeholder="6-digit OTP">
+    </label>
+
+    <button
+      type="button"
+      class="secondary"
+      id="verifyResetOtp">
+      Verify OTP
+    </button>
+
+  </div>
+
+  <div id="forgotNewPasswordStep" class="hidden">
+
+    <label>
+      New Password
+      <input
+        id="newPassword"
+        type="password"
+        minlength="8"
+        maxlength="128"
+        placeholder="Enter new password">
+    </label>
+
+    <label>
+      Confirm New Password
+      <input
+        id="confirmNewPassword"
+        type="password"
+        minlength="8"
+        maxlength="128"
+        placeholder="Confirm new password">
+    </label>
+
+    <button
+      type="button"
+      class="primary"
+      id="resetPasswordBtn">
+      Update Password
+    </button>
+
+  </div>
+
+  <button
+    type="button"
+    class="secondary"
+    id="backToLogin">
+    Back to Login
+  </button>
+
+</form>
+class="form hidden"><h2>Student login</h2><label>Mobile number<input name="mobile" required inputmode="numeric" maxlength="10"></label><label>Password<input name="password" type="password" required></label><button class="primary">Login</button></form>
 <form id="adminForm" class="form hidden"><h2>Admin login</h2><label>Admin email<input name="email" type="email" required></label><label>Admin password<input name="password" type="password" required></label><button class="primary">Open admin dashboard</button><small>Admin credentials are configured privately in Render Environment.</small></form><p class="message" id="authMessage"></p></section>
 <section class="panel hidden" id="studentPanel"><div class="welcome"><span>WELCOME</span><h2 id="studentWelcome">Your dashboard</h2><p id="studentId"></p></div><div class="fee-card"><span>Registration fee</span><strong id="feeAmount">₹499</strong><span id="paymentState">Payment status: Pending</span></div><div id="qrWrap" class="qr-wrap hidden"><p>Scan this QR using the payment method arranged by your institution.</p><img id="qrImage" alt="Payment QR code"></div><form id="paymentForm" class="form"><label>Transaction reference / UTR<input name="reference" required maxlength="80" placeholder="Enter reference for admin review"></label><button class="primary">Submit reference</button><small>Submitting a reference does not confirm payment. Admin must verify the payment independently.</small></form><button class="secondary logout">Logout</button></section>
 <section class="panel hidden" id="adminPanel"><div class="admin-head"><div><span class="eyebrow">CONTROL CENTRE</span><h2>Admin Dashboard</h2><p>Manage public website settings and student records.</p></div><button class="secondary logout">Logout</button></div><div class="admin-grid"><div class="settings"><h3>Website appearance &amp; content</h3><form id="settingsForm" class="form"><label>Website name<input name="siteName" required maxlength="100"></label><label>Tagline<input name="tagline" maxlength="100"></label><label>Logo text<input name="logoText" maxlength="8"></label><label>Announcement<input name="announcement" maxlength="500"></label><div class="two"><label>Primary colour<input name="primaryColor" type="color"></label><label>Accent colour<input name="accentColor" type="color"></label></div><label>Registration fee (₹)<input name="fee" type="number" min="0" max="1000000"></label><label class="check"><input name="registrationOpen" type="checkbox"> Registration is open</label><h3>Registration form fields</h3><label>Full name label<input name="nameLabel" maxlength="60"></label><label>Mobile number label<input name="mobileLabel" maxlength="60"></label><button class="primary">Save website settings</button></form><h3>Payment QR image</h3><form id="qrForm" class="form"><input name="qr" type="file" accept="image/png,image/jpeg,image/webp" required><button class="secondary">Upload / replace QR</button><small>PNG, JPG or WEBP; maximum 2 MB.</small></form></div><div class="students"><div class="student-title"><h3>Student records</h3><button id="refreshStudents" class="secondary">Refresh</button></div><div id="studentList" class="student-list">Loading records…</div></div></div><p class="message" id="adminMessage"></p></section>
